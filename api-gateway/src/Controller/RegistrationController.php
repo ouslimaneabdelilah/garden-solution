@@ -28,6 +28,7 @@ final class RegistrationController extends AbstractController
 
         $user = new User();
         $user->setEmail($data['email']);
+        $requestedRole = $data['role'] ?? 'ROLE_USER';
         $user->setPassword($data['password']);
 
         $errors = $validator->validate($user);
@@ -39,7 +40,7 @@ final class RegistrationController extends AbstractController
             return new JsonResponse(['errors' => $errorsArray], 400);
         }
 
-        $user->setRoles(['ROLE_USER']);
+        $user->setRoles([$requestedRole]);
         $hashedPassword = $userPasswordHasher->hashPassword($user, $user->getPassword());
         $user->setPassword($hashedPassword);
 
