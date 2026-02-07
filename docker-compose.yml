@@ -1,23 +1,38 @@
 services:
   gateway:
-    build:
-      context: ./api-gateway
+    build: ./api-gateway
     container_name: symfony_gateway
     volumes:
       - ./api-gateway:/var/www/html
     depends_on:
       - db_gateway
-
-  nginx:
-    image: nginx:alpine
-    container_name: symfony_nginx
+    networks:
+      - garden-net
+  phpmyadmin:
+    image: phpmyadmin
+    container_name: phpmyadmin
+    restart: always
     ports:
-      - "8000:80"
+      - "8080:80"
+    environment:
+      PMA_HOSTS: db_gateway,db_fav
+      PMA_USER: root
+      PMA_PASSWORD: root
+    networks:
+      - garden-net
+
+  fav-service:
+    build: ./favorite-service
+    container_name: laravel-fav
+    command: php -S 0.0.0.0:8001 -t public
     volumes:
-      - ./api-gateway:/var/www/html
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+      - ./favorite-service:/var/www/html
+    ports:
+      - "8001:8001"
     depends_on:
-      - gateway
+      - db_fav
+    networks:
+      - garden-net
 
   db_gateway:
     image: mysql:8.0
@@ -27,3 +42,35 @@ services:
       MYSQL_ROOT_PASSWORD: root
     ports:
       - "3306:3306"
+    networks:
+      - garden-net
+
+  db_fav:
+    image: mysql:8.0
+    container_name: fav_db
+    environment:
+      MYSQL_DATABASE: fav_db
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"
+    networks:
+      - garden-net
+
+  nginx:
+    image: nginx:alpine
+    container_name: symfony_nginx
+    ports:
+      - "8000:80"
+    volumes:
+      - ./api-gateway:/var/www/html
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+
+    depends_on:
+      - gateway
+      - fav-service
+    networks:
+      - garden-net
+
+networks:
+  garden-net:
+    driver: bridge
