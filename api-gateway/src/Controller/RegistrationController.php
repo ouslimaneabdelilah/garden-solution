@@ -21,14 +21,13 @@ final class RegistrationController extends AbstractController
         ValidatorInterface $validator
     ): JsonResponse {
         $data = json_decode($request->getContent(), true);
-
+        $inputRole = isset($data['role']) ? strtoupper($data['role']) : 'CLIENT';
         if (!isset($data['email']) || !isset($data['password'])) {
             return new JsonResponse(['error' => 'Email and password are required!'], 400);
         }
-
+        $role = ($inputRole === 'ADMIN') ? 'ROLE_ADMIN' : 'ROLE_CLIENT';
         $user = new User();
         $user->setEmail($data['email']);
-        $requestedRole = $data['role'] ?? 'ROLE_USER';
         $user->setPassword($data['password']);
 
         $errors = $validator->validate($user);
@@ -40,7 +39,7 @@ final class RegistrationController extends AbstractController
             return new JsonResponse(['errors' => $errorsArray], 400);
         }
 
-        $user->setRoles([$requestedRole]);
+        $user->setRoles([$role]);
         $hashedPassword = $userPasswordHasher->hashPassword($user, $user->getPassword());
         $user->setPassword($hashedPassword);
 
