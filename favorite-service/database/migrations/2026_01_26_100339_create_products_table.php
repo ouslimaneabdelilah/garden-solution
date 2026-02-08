@@ -13,9 +13,10 @@ return new class extends Migration
     {
         Schema::create('products', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
-            $table->text('description')->nullable();
-            $table->decimal('price', 8, 2);
+            $table->string("name",60)->unique();
+            $table->decimal("price",8,2);
+            $table->text("description")->nullable();
+            $table->foreignId("category_id")->constrained()->cascadeOnDelete();
             $table->timestamps();
         });
     }
