@@ -20,6 +20,7 @@ class ProductFactory extends Factory
             'name' => $this->faker->words(2, true) . ' Plant',
             'description' => $this->faker->sentence(10),
             'price' => $this->faker->randomFloat(2, 50, 500),
+            'category_id' => \App\Models\Category::query()->inRandomOrder()->value('id') ?? 1,
         ];
     }
 }

@@ -14,6 +14,9 @@ final class GatewayController extends AbstractController
 
     private const SERVICE_MAP = [
         'favorites' => 'http://laravel-fav:8001',
+        'products' => 'http://laravel-fav:8001',
+        'categories' => 'http://laravel-fav:8001',
+        'admin' => 'http://laravel-fav:8001',
     ];
 
     public function __construct(HttpClientInterface $client)
@@ -21,8 +24,8 @@ final class GatewayController extends AbstractController
         $this->client = $client;
     }
 
-    #[Route('/api/{serviceName}/{path}', name: 'gateway_proxy', requirements: ['path' => '.+'])]
-    public function proxy(string $serviceName, string $path, Request $request): JsonResponse
+    #[Route('/api/{serviceName}/{path}', name: 'gateway_proxy', requirements: ['path' => '.*'], defaults: ['path' => null], priority: -1)]
+    public function proxy(string $serviceName, ?string $path, Request $request): JsonResponse
     {
         if (!isset(self::SERVICE_MAP[$serviceName])) {
             return new JsonResponse(['error' => 'Service not found!'], 404);
@@ -30,28 +33,35 @@ final class GatewayController extends AbstractController
 
         $user = $this->getUser();
 
-        if ($serviceName === 'products' && $request->getMethod() !== 'GET') {
+        // Security Checks
+        if (($serviceName === 'admin' || (($serviceName === 'products' || $serviceName === 'categories') && $request->getMethod() !== 'GET'))) {
             if (!$this->isGranted('ROLE_ADMIN')) {
-                return new JsonResponse(['error' => 'Only Admins can modify products!'], 403);
+                return new JsonResponse(['error' => 'Access Denied: Admins only.'], 403);
             }
         }
 
         $baseUrl = self::SERVICE_MAP[$serviceName];
 
-        if ($serviceName === 'favorites') {
-            $path = 'favorites/' . $path;
+        $targetPath = $serviceName;
+        if (!empty($path)) {
+            $targetPath .= '/' . $path;
         }
 
-        $targetUrl = $baseUrl . "/api/" . $path;
+        $targetUrl = $baseUrl . "/api/" . $targetPath;
+
+        $headers = [
+            'Content-Type' => 'application/json',
+            'Accept' => 'application/json',
+        ];
+
+        if ($user) {
+            $headers['X-User-Id'] = $user->getId();
+        }
 
         try {
             $response = $this->client->request($request->getMethod(), $targetUrl, [
                 'timeout' => 20,
-                'headers' => [
-                    'X-User-Id' => $user->getId(),
-                    'Content-Type' => 'application/json',
-                    'Accept' => 'application/json',
-                ],
+                'headers' => $headers,
                 'body' => $request->getContent(),
                 'query' => $request->query->all(),
             ]);
@@ -62,11 +72,11 @@ final class GatewayController extends AbstractController
                 [],
                 true
             );
-
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return new JsonResponse([
-                'error' => "Service $serviceName is unreachable!",
-                'details' => $e->getMessage()
+                'error' => "Gateway Error or Service Unreachable",
+                'service' => $serviceName,
+                'message' => $e->getMessage()
             ], 502);
         }
     }
